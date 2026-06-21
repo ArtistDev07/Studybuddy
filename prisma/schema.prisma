@@ -1,0 +1,1128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  TEACHER
+  MODERATOR
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          Role      @default(STUDENT)
+  isTwoFactorEnabled Boolean @default(false)
+  
+  // Student Profile
+  collegeId     String?
+  college       College?  @relation(fields: [collegeId], references: [id])
+  universityId  String?
+  university    University? @relation(fields: [universityId], references: [id])
+  branchId      String?
+  branch        Branch?   @relation(fields: [branchId], references: [id])
+  semester      Int?
+  year          Int?
+  currentCgpa   Float?
+  skills        String[]  @default([])
+  careerGoal    String?
+  interestedDomain String?
+  preferredLanguage String?
+  learningStyle String?
+  studyTime     Int?      @default(0) // in minutes
+  dailyGoal     Int?      @default(120) // in minutes
+  
+  // Gamification & Productivity
+  xp            Int       @default(0)
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  totalStudyMinutes Int   @default(0)
+  
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  devices       Device[]
+  securityLogs  SecurityLog[]
+  activityLogs  ActivityLog[]
+  
+  // Learning & Productivity
+  enrollments   Enrollment[]
+  progress      Progress[]
+  attendance    Attendance[]
+  studySessions StudySession[]
+  exams         Exam[]
+  internalMarks InternalMark[]
+  assignments   Assignment[]
+  practicals    Practical[]
+  calendarEvents CalendarEvent[]
+  habits        Habit[]
+  habitLogs     HabitLog[]
+  quizAttempts  QuizAttempt[]
+  pomodoroSessions PomodoroSession[]
+  
+  // Career & Gamification
+  achievements  Achievement[]
+  certificates  Certificate[]
+  skillsGraph   SkillGraph[]
+  
+  // Phase 2 AI Analytics
+  aiPredictions AIPredictionProfile?
+
+  // Phase 3 Intelligence Engine Relations
+  aiStudentProfile    AIStudentProfile?
+  careerRoadmaps      AICareerRoadmap[]
+  tutorSessions       AITutorSession[]
+  smartNotifications  SmartNotification[]
+  recommendations     AIRecommendation[]
+  timeAnalytics       AITimeAnalytics[]
+
+  // Phase 4 Opportunity & Community Relations
+  applications        OpportunityApplication[]
+  communityPosts      CommunityPost[]
+  communityComments   CommunityComment[]
+  hackathonTeams      HackathonTeamMember[]
+  externalProfile     UserExternalProfile?
+
+  // Phase 5 Career, Startup & Network Relations
+  resumes             Resume[]
+  portfolio           Portfolio?
+  codingSubmissions   CodingSubmission[]
+  projects            ProjectShowcase[]
+  startups            StartupMember[]
+  mentorProfile       MentorProfile?
+  mentorshipSessions  MentorshipSession[]
+  interviewPreps      InterviewPrep[]
+  
+  // Phase 6 Community, Events, Gamification & Wellness Relations
+  chatMessages        ChatMessage[]
+  teamMemberships     TeamMember[]
+  eventRegistrations  EventRegistration[]
+  quests              UserQuestProgress[]
+  rewards             UserReward[]
+  wellnessProfile     WellnessProfile?
+  moodLogs            MoodLog[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Device {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId  String   @unique
+  os        String?
+  browser   String?
+  lastActive DateTime @default(now())
+}
+
+model SecurityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  ipAddress String?
+  userAgent String?
+  timestamp DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  entityId  String?
+  entityType String?
+  metadata  String?  @db.Text // Use stringified JSON to support broader db features
+  timestamp DateTime @default(now())
+}
+
+// ----------------------------------------------------------------------
+// ACADEMICS
+// ----------------------------------------------------------------------
+
+model University {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  location String?
+  colleges College[]
+  users    User[]
+}
+
+model College {
+  id           String     @id @default(cuid())
+  name         String
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+  users        User[]
+  
+  @@unique([name, universityId])
+}
+
+model Branch {
+  id       String    @id @default(cuid())
+  name     String    @unique // e.g. "Computer Science", "Mechanical"
+  users    User[]
+  subjects Subject[]
+}
+
+model Subject {
+  id          String    @id @default(cuid())
+  name        String
+  code        String    @unique
+  branchId    String
+  branch      Branch    @relation(fields: [branchId], references: [id])
+  semester    Int
+  year        Int
+  credits     Int
+  
+  syllabus    Syllabus[]
+  materials   Material[]
+  enrollments Enrollment[]
+  exams         Exam[]
+  internalMarks InternalMark[]
+  assignments   Assignment[]
+  practicals    Practical[]
+  quizzes       Quiz[]
+}
+
+model Syllabus {
+  id          String   @id @default(cuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  unitNumber  Int
+  title       String
+  description String?
+  topics      Topic[]
+}
+
+model Topic {
+  id          String   @id @default(cuid())
+  syllabusId  String
+  syllabus    Syllabus @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  isCompleted Boolean  @default(false)
+}
+
+model Material {
+  id          String   @id @default(cuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  title       String
+  type        MaterialType
+  url         String
+  size        Int?
+  createdAt   DateTime @default(now())
+}
+
+enum MaterialType {
+  BOOK
+  NOTE
+  PYQ
+  VIDEO
+  LAB_MANUAL
+  ASSIGNMENT
+  FORMULA_SHEET
+  MIND_MAP
+  FLASHCARD
+  QUESTION_BANK
+  IMPORTANT_TOPIC
+  VIVA_QUESTION
+}
+
+// ----------------------------------------------------------------------
+// LEARNING & PROGRESS
+// ----------------------------------------------------------------------
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  status    EnrollmentStatus @default(ACTIVE)
+  joinedAt  DateTime @default(now())
+  
+  @@unique([userId, subjectId])
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+model Progress {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  entityId    String   // could be materialId, subjectId, topicId
+  entityType  String
+  completion  Float    @default(0.0) // 0 to 100
+  lastAccessed DateTime @default(now())
+}
+
+model Attendance {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  subjectId   String
+  date        DateTime
+  status      AttendanceStatus
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+model StudySession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  subjectId   String?
+  duration    Int      // in minutes
+  startTime   DateTime
+  endTime     DateTime?
+  focusScore  Int?
+}
+
+// ----------------------------------------------------------------------
+// ACADEMICS TRACKING
+// ----------------------------------------------------------------------
+
+model Exam {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  date        DateTime
+  type        ExamType
+  totalMarks  Int
+  obtainedMarks Int?
+}
+
+enum ExamType {
+  MID_TERM
+  END_TERM
+  CLASS_TEST
+}
+
+model InternalMark {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  type        String   // e.g. "Assignment 1", "Quiz 2"
+  obtained    Float
+  total       Float
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  dueDate     DateTime
+  isSubmitted Boolean  @default(false)
+  grade       String?
+}
+
+model Practical {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  fileUrl     String?
+  isVerified  Boolean  @default(false)
+}
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  date        DateTime
+  type        EventType
+}
+
+enum EventType {
+  EXAM
+  HOLIDAY
+  DEADLINE
+  PRACTICAL
+  OTHER
+}
+
+// ----------------------------------------------------------------------
+// PRODUCTIVITY & HABITS
+// ----------------------------------------------------------------------
+
+model Habit {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  frequency   String   // e.g., "DAILY", "WEEKLY"
+  createdAt   DateTime @default(now())
+  logs        HabitLog[]
+}
+
+model HabitLog {
+  id          String   @id @default(cuid())
+  habitId     String
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime
+  completed   Boolean  @default(true)
+}
+
+model PomodoroSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  duration    Int      // minutes
+  completed   Boolean  @default(false)
+  startTime   DateTime @default(now())
+  endTime     DateTime?
+}
+
+// ----------------------------------------------------------------------
+// AI LEARNING HUB & QUIZZES
+// ----------------------------------------------------------------------
+
+model Quiz {
+  id          String   @id @default(cuid())
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id])
+  title       String
+  topic       String?
+  difficulty  String   // "EASY", "MEDIUM", "HARD"
+  questions   Question[]
+  attempts    QuizAttempt[]
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  text        String
+  options     String[] // Use array for options
+  correctOption Int
+  explanation String?
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score       Int
+  total       Int
+  completedAt DateTime @default(now())
+}
+
+// ----------------------------------------------------------------------
+// GAMIFICATION & CAREER
+// ----------------------------------------------------------------------
+
+model Achievement {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  badgeId     String
+  name        String
+  description String
+  earnedAt    DateTime @default(now())
+}
+
+model SkillGraph {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  skillName   String
+  proficiency Float    @default(0.0) // 0 to 100
+  updatedAt   DateTime @updatedAt
+}
+
+model Certificate {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  provider    String   // Coursera, Udemy, etc.
+  name        String
+  issuedAt    DateTime
+  url         String?
+}
+
+model AIPredictionProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id])
+  weakSubjects       String[]
+  strongSubjects     String[]
+  burnoutRiskScore   Float    // 0 to 100
+  backlogRiskScore   Float
+  examReadiness      Float
+  placementReadiness Float
+  careerReadiness    Float
+  lastCalculated     DateTime @default(now())
+}
+
+// ----------------------------------------------------------------------
+// PHASE 3: INTELLIGENCE ENGINE & AI PERSONALIZATION
+// ----------------------------------------------------------------------
+
+model AIStudentProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Computed Intelligence Metrics
+  learningSpeed       Float    @default(50.0) // 0-100
+  retentionScore      Float    @default(50.0) // 0-100
+  focusScore          Float    @default(50.0) // 0-100
+  consistencyScore    Float    @default(50.0) // 0-100
+  productivityScore   Float    @default(50.0) // 0-100
+  
+  // Readiness Metrics
+  placementReadiness  Float    @default(0.0)  // 0-100
+  resumeReadiness     Float    @default(0.0)  // 0-100
+  interviewReadiness  Float    @default(0.0)  // 0-100
+  codingReadiness     Float    @default(0.0)  // 0-100
+  industryReadiness   Float    @default(0.0)  // 0-100
+  
+  // Vectors / Tags (stored as JSON arrays for simplicity)
+  strongTopics        String[] @default([])
+  weakTopics          String[] @default([])
+  interests           String[] @default([])
+  
+  lastUpdated         DateTime @default(now())
+}
+
+model AITimeAnalytics {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  date        DateTime @db.Date
+  totalMinutes Int     @default(0)
+  focusMinutes Int     @default(0)
+  
+  // Optional breakdown
+  subjectId   String?
+  
+  @@unique([userId, date, subjectId])
+}
+
+model AICareerRoadmap {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  targetRole  String   // e.g. "Software Engineer"
+  status      String   @default("ACTIVE") // ACTIVE, COMPLETED, DROPPED
+  progress    Float    @default(0.0)
+  
+  milestones  RoadmapMilestone[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RoadmapMilestone {
+  id          String   @id @default(cuid())
+  roadmapId   String
+  roadmap     AICareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String?
+  isCompleted Boolean  @default(false)
+  order       Int
+  type        String   // SKILL, PROJECT, CERTIFICATION
+}
+
+model AIRecommendation {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String?
+  type        RecommendationType
+  url         String?
+  imageUrl    String?
+  matchScore  Float    // 0-100 (how relevant it is to the student)
+  isDismissed Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+}
+
+enum RecommendationType {
+  COURSE
+  NOTE
+  VIDEO
+  BOOK
+  PROJECT
+  PRACTICE_QUESTION
+  CERTIFICATION
+  CODING_CHALLENGE
+  HACKATHON
+  INTERNSHIP
+  SCHOLARSHIP
+  COMPETITION
+}
+
+model AITutorSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  subjectId   String?
+  contextType TutorContextType
+  
+  messages    AITutorMessage[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum TutorContextType {
+  GENERAL
+  DOUBT_SOLVER
+  CONCEPT_EXPLAINER
+  CODE_REVIEWER
+  PROJECT_MENTOR
+  LAB_ASSISTANT
+  FORMULA_EXPLAINER
+  VIVA_PREP
+}
+
+model AITutorMessage {
+  id          String   @id @default(cuid())
+  sessionId   String
+  session     AITutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  role        String   // "user" or "assistant"
+  content     String   @db.Text
+  
+  createdAt   DateTime @default(now())
+}
+
+model SmartNotification {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  message     String
+  type        NotificationCategory
+  isRead      Boolean  @default(false)
+  actionUrl   String?
+  
+  createdAt   DateTime @default(now())
+}
+
+enum NotificationCategory {
+  EXAM_REMINDER
+  DEADLINE
+  GOAL_MISSED
+  WEAK_TOPIC
+  REVISION
+  RECOMMENDATION
+  ACHIEVEMENT
+}
+
+// ----------------------------------------------------------------------
+// PHASE 4: OPPORTUNITY & COMMUNITY ECOSYSTEM
+// ----------------------------------------------------------------------
+
+enum OpportunityType {
+  HACKATHON
+  INTERNSHIP
+  JOB
+  SCHOLARSHIP
+  OPEN_SOURCE
+  FELLOWSHIP
+  BOOTCAMP
+  CONFERENCE
+  WORKSHOP
+  COMPETITION
+}
+
+enum WorkMode {
+  REMOTE
+  ONSITE
+  HYBRID
+}
+
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  INTERVIEWING
+  OFFERED
+  REJECTED
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  logoUrl     String?
+  website     String?
+  description String?  @db.Text
+  industry    String?
+  
+  opportunities Opportunity[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Opportunity {
+  id             String          @id @default(cuid())
+  title          String
+  type           OpportunityType
+  companyId      String?
+  company        Company?        @relation(fields: [companyId], references: [id])
+  
+  description    String          @db.Text
+  url            String?         // External apply link
+  location       String?
+  workMode       WorkMode?
+  stipendOrSalary String?
+  
+  eligibility    String[]        @default([]) // e.g., ["2026 Batch", "B.Tech"]
+  requiredSkills String[]        @default([])
+  
+  deadline       DateTime?
+  startDate      DateTime?
+  endDate        DateTime?
+  
+  isActive       Boolean         @default(true)
+  
+  applications   OpportunityApplication[]
+  
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model OpportunityApplication {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  
+  status         ApplicationStatus @default(SAVED)
+  notes          String?           @db.Text
+  appliedAt      DateTime?
+  
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  
+  @@unique([userId, opportunityId])
+}
+
+model HackathonTeam {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  hackathonId String   // References an Opportunity of type HACKATHON
+  
+  members     HackathonTeamMember[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum TeamRole {
+  LEADER
+  MEMBER
+}
+
+model HackathonTeamMember {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        HackathonTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  role        TeamRole      @default(MEMBER)
+  
+  @@unique([teamId, userId])
+}
+
+model CommunityPost {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  content     String   @db.Text
+  category    String   // e.g., "General", "Career", "Technical"
+  
+  upvotes     Int      @default(0)
+  views       Int      @default(0)
+  
+  comments    CommunityComment[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CommunityComment {
+  id          String   @id @default(cuid())
+  postId      String
+  post        CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  content     String   @db.Text
+  upvotes     Int      @default(0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserExternalProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  githubUrl   String?
+  linkedinUrl String?
+  leetcodeUrl String?
+  kaggleUrl   String?
+  portfolioUrl String?
+  
+  // Cached metrics for Phase 4 Dashboards
+  githubCommits Int    @default(0)
+  leetcodeScore Int    @default(0)
+  
+  updatedAt   DateTime @updatedAt
+}
+
+// ----------------------------------------------------------------------
+// PHASE 5: CAREER, STARTUP & PLACEMENT ECOSYSTEM
+// ----------------------------------------------------------------------
+
+model Resume {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String   // e.g., "Software Engineer - Frontend"
+  content     String   @db.Text // Store structured JSON for builder
+  atsScore    Float    @default(0.0)
+  isDefault   Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Portfolio {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  customUrl   String?  @unique
+  theme       String   @default("light")
+  bio         String?  @db.Text
+  seoData     String?  @db.Text
+  isPublic    Boolean  @default(true)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CodingChallenge {
+  id          String   @id @default(cuid())
+  title       String
+  difficulty  String   // EASY, MEDIUM, HARD
+  topic       String
+  description String   @db.Text
+  
+  submissions CodingSubmission[]
+}
+
+model CodingSubmission {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challengeId String
+  challenge   CodingChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  
+  code        String   @db.Text
+  language    String
+  status      String   // ACCEPTED, WRONG_ANSWER, TLE
+  runtime     Int?     // ms
+  memory      Int?     // KB
+  
+  createdAt   DateTime @default(now())
+}
+
+model ProjectShowcase {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String   @db.Text
+  tags        String[]
+  repoUrl     String?
+  demoUrl     String?
+  aiScore     Float?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StartupProfile {
+  id          String   @id @default(cuid())
+  name        String
+  pitch       String   @db.Text
+  industry    String
+  stage       String   // IDEA, MVP, FUNDED
+  websiteUrl  String?
+  
+  members     StartupMember[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StartupMember {
+  id          String   @id @default(cuid())
+  startupId   String
+  startup     StartupProfile @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  role        String
+  
+  @@unique([startupId, userId])
+}
+
+model MentorProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  company     String
+  role        String
+  expertise   String[]
+  bio         String   @db.Text
+  hourlyRate  Float?
+  
+  sessions    MentorshipSession[]
+}
+
+model MentorshipSession {
+  id          String   @id @default(cuid())
+  mentorId    String
+  mentor      MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  scheduledAt DateTime
+  status      String   // SCHEDULED, COMPLETED, CANCELLED
+  notes       String?  @db.Text
+  
+  createdAt   DateTime @default(now())
+}
+
+model InterviewPrep {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  companyName String
+  type        String   // APTITUDE, TECHNICAL, HR
+  score       Float?
+  feedback    String?  @db.Text
+  
+  createdAt   DateTime @default(now())
+}
+
+// ----------------------------------------------------------------------
+// PHASE 6: COMMUNITY, GAMIFICATION, EVENTS & WELLNESS ECOSYSTEM
+// ----------------------------------------------------------------------
+
+// Community & Comms
+model ChatMessage {
+  id          String   @id @default(cuid())
+  senderId    String
+  sender      User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  groupId     String?  // If null, it's a DM or system message
+  content     String   @db.Text
+  
+  createdAt   DateTime @default(now())
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  members     TeamMember[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String   @default("MEMBER")
+  
+  @@unique([teamId, userId])
+}
+
+// Events
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @db.Text
+  type        String   // WEBINAR, HACKATHON, WORKSHOP
+  date        DateTime
+  location    String?
+  registrations EventRegistration[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model EventRegistration {
+  id          String   @id @default(cuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      String   @default("REGISTERED") // REGISTERED, ATTENDED
+  
+  @@unique([eventId, userId])
+}
+
+// Gamification & Quests
+model Quest {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @db.Text
+  type        String   // DAILY, WEEKLY
+  xpReward    Int
+  coinReward  Int
+  
+  progresses  UserQuestProgress[]
+}
+
+model UserQuestProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questId     String
+  quest       Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+  progress    Int      @default(0)
+  isCompleted Boolean  @default(false)
+  
+  @@unique([userId, questId])
+}
+
+model RewardItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @db.Text
+  cost        Int
+  imageUrl    String?
+  
+  userRewards UserReward[]
+}
+
+model UserReward {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardId    String
+  reward      RewardItem @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  
+  purchasedAt DateTime @default(now())
+}
+
+// Wellness
+model WellnessProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  burnoutScore Float   @default(0.0) // 0-100
+  studyLifeBalance Float @default(100.0)
+  
+  updatedAt   DateTime @updatedAt
+}
+
+model MoodLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  mood        String   // HAPPY, STRESSED, TIRED, NEUTRAL
+  note        String?  @db.Text
+  
+  createdAt   DateTime @default(now())
+}
